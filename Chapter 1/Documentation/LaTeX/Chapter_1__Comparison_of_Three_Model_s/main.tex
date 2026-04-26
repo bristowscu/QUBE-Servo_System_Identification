@@ -1,0 +1,432 @@
+\documentclass[12pt, reqno]{amsart}
+
+%This project was adapted from Adam Graham-Squire at High Point University
+
+\addtolength{\hoffset}{-2.25cm}
+\addtolength{\textwidth}{4.5cm}
+\addtolength{\voffset}{-2.5cm}
+\addtolength{\textheight}{4cm}
+\setlength{\parskip}{0pt}
+\setlength{\parindent}{0in}
+\usepackage{amsthm, amsmath, amssymb}
+\usepackage[colorlinks = true, linkcolor = black, citecolor = black, final]{hyperref}
+\usepackage{graphicx, multicol}
+\usepackage{marvosym, wasysym}
+\usepackage{float}
+\numberwithin{equation}{section}
+\numberwithin{table}{section}
+\numberwithin{figure}{section}
+
+\newcommand{\ds}{\displaystyle}
+\DeclareMathOperator{\sech}{sech}
+
+\usepackage{fancyhdr}
+\pagestyle{fancy}
+\fancyhf{} % Clear all header and footer fields
+\renewcommand{\headrulewidth}{0pt} % Remove the horizontal line at the top
+\fancyfoot[C]{\thepage} % Put the page number in the center of the footer
+\setlength{\footskip}{25pt}
+\fancypagestyle{plain}{\fancyhf{}\fancyfoot[C]{\thepage}}
+
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{siunitx}
+
+\usepackage[numbered,framed]{matlab-prettifier}
+
+\begin{document}
+
+{\scshape System ID} \hfill {\scshape \large Three Model Comparison} \hfill {Chapter 1 Project\scshape }
+ 
+\smallskip
+
+\hrule
+
+\smallskip
+
+\section{Introduction}
+The first chapter discussed the modeler's spectrum of identification methods. These methods are characterized as:
+
+\begin{enumerate}
+
+    \item White-box Modeling: 
+    \begin{enumerate}
+        \item Full dynamic system modeling based on first principles without experimental values
+
+        \smallskip
+        
+        \item E.g. Newton's Second Law, Kirchhoff's Law, etc.
+    \end{enumerate}
+    
+    \bigskip
+    
+    \item Black-Box Modeling:
+    \begin{enumerate}
+        \item Solely data-driven (i.e. empirical) modeling with no prior system knowledge
+        
+        \smallskip
+        
+        \item E.g. Transient Response Analysis, Frequency Response Function Estimation, etc.
+        
+    \end{enumerate}
+    
+    \bigskip
+    
+    \item Grey-Box Modeling: 
+    \begin{enumerate}
+        \item Combining traits of white-box and black-box modeling
+        
+        \smallskip
+        
+        \item E.g. Using transient analysis to find model parameters in a first principle modeled system 
+        
+    \end{enumerate}
+\end{enumerate}
+
+\smallskip
+
+The following sections will briefly outline the theory of the modeling methods, the model derivations, \textsc{Matlab} implementation, and results of the Quanser QUBE-Servo DC motor model subject to a step input (i.e. step response).
+
+\section{The Physical System and the White-Box Model}
+
+The QUBE-Servo is a direct-drive (i.e. coupled to the load without mechanical gearing) rotary servo system shown in Figure \ref{fig:qubeservimag}. Figure \ref{fig:qube_schematic} displays the electromechanical schematic of the system. The system operates by a DC motor containing resistance (\(R_m\)) and inductive loading (\(L_m\)), which is driven by a command voltage (\(V_m\)). The DC motor's rotor (\(J_m\)) is directly attached to a load hub (\(J_h\)). The load hub contains magnets which allows a disk load (\(J_d\)) to be coupled to the shaft. Note, \(J\) denotes the component moment of inertia. 
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.5\linewidth]{QUBE-Servo_2_angled_lighton_2.jpg}
+    \caption{QUANSER QUBE-Servo Test Plant}
+    \label{fig:qubeservimag}
+\end{figure}
+
+The DC motor is physically constructed of an armature, which consists of windings (i.e. armature coils), and a stator that acts as a permanent magnet. Motion is created by injecting current through the armature coils to create torque and subsequent rotation. As a result of this rotation, the armature coils move through the stator's magnetic field. By virtue of Faraday's law of Induction, the change in magnetic flux through the wires will induce a voltage across all armature coils. This voltage acts in opposition to the input source and is referred to as counter-electromotive force (i.e. back-EMF, \(e_b\)). 
+
+ \begin{figure}[H] 
+    \centering
+    \includegraphics[width=.75\linewidth]{DC_motor_schematic.PNG}
+    \caption{Electromechanical schematic of the QUBE-Servo system. \cite{quanser_workbook}}
+    \label{fig:qube_schematic}
+\end{figure}
+
+The back-EMF voltage is characterized by a motor constant (\(k_m\)) and the motor shaft speed (\(\omega_m\)). Equation \ref{eq:back_emf} displays the equation for back-EMF.
+
+\begin{equation}
+    e_b(t) = k_m\omega_m(t)
+    \label{eq:back_emf}
+\end{equation}
+
+\smallskip
+
+Using Figure \ref{fig:qube_schematic}, Kirchhoff's Voltage Law is applied, yielding: 
+
+\begin{equation}
+    v_m(t)-R_mi_m(t) - L_m\frac{di_m(t)}{dt} - k_m\omega_m(t) = 0
+    \label{eq:kirchhoffs}
+\end{equation}
+
+\smallskip
+
+However, the motor's inductance provides far less resistive loading onto the system. Therefore, terms dependent on inductance can be removed: 
+
+\begin{equation}
+    v_m(t)-R_mi_m(t) - k_m\omega_m(t) = 0
+    \label{eq:kirchhoffsnew}
+\end{equation}
+
+\smallskip
+
+The motor's rotordynamics can be modeled by the sum of torques on the motor shaft. The moment of inertia for each component (\(J_m\), \(J_h\), \(J_d\)) are defined in Equation \ref{eq:momentofd} and the sum of each component is \(J_{eq}\):
+
+\begin{equation}
+    J_{eq}\dot\omega_m = \tau_m(t)
+    \label{eq:sotqr}
+\end{equation}
+
+\begin{equation}
+    J = \frac{1}{2}mr^2
+    \label{eq:momentofd}
+\end{equation}
+
+\smallskip
+
+Additionally, the torque can be represented using motor current motor and torque constant (\(k_t\)): 
+
+\begin{equation}
+    \tau_m(t) = k_ti_m(t)
+    \label{eq:sotqm}
+\end{equation}
+
+\smallskip
+
+The differential equation can then be found by equating motor torque \(\tau_m(t)\) in Equation's \ref{eq:sotqm} and \ref{eq:sotqr}, then rearranging Equation \ref{eq:kirchhoffsnew} for \(i_m\), and finally solving for \(\dot\omega_m(t)\):
+
+\begin{equation}
+    \dot\omega_m = \frac{k_t}{J_{eq}R_m}v_m(t) - \frac{k_tk_m}{J_{eq}R_m}\omega_m(t)
+    \label{eq:diffeq}
+\end{equation}
+
+\smallskip
+
+The Laplace Transform is then taken and simplified to a first order transfer function of the system shown in Equation \ref{eq:transfer}:
+
+\begin{equation}
+    s\Omega_m(s) = \frac{k_t}{J_{eq}R_m}V_m(s) - \frac{k_tk_m}{J_{eq}R_m}\Omega_m(s)
+    \label{eq:lapalceeq}
+\end{equation}
+
+\smallskip
+
+\begin{equation}
+    G_{wb} = \frac{\Omega_m(s)}{V_m(s)} = \frac{\frac{1}{k_m}}{\frac{J_{eq}R_m}{k_tk_m}s + 1}
+    \label{eq:transfer}
+\end{equation}
+
+For model generation, the constants and parameters related to the QUBE-Servo can be found in Table \ref{tab:motor_params}.
+
+\begin{table}[H]
+    \centering
+    \caption{QUBE-Servo 2 Model Parameters \cite{quanser_workbook}}
+    \label{tab:motor_params}
+    \begin{tabularx}{\linewidth}{l X l}
+        \toprule
+        \textbf{Symbol} & \textbf{Description} & \textbf{Value} \\ 
+        \midrule
+        \multicolumn{3}{l}{\textbf{DC Motor}} \\ \midrule
+        $R_m$ & Terminal resistance & \qty{8.4}{\ohm} \\
+        $k_t$ & Torque constant & \qty{0.042}{N.m/A} \\
+        $k_m$ & Motor back-emf constant & \qty{0.042}{V/(rad/s)} \\
+        $J_m$ & Rotor inertia & \qty{4.0e-6}{kg.m^2} \\
+        $L_m$ & Rotor inductance & \qty{1.16}{mH} \\
+        $m_h$ & Load hub mass & \qty{0.0106}{kg} \\
+        $r_h$ & Load hub radius & \qty{0.0111}{m} \\
+        $J_h$ & Load hub inertia & \qty{0.6e-6}{kg.m^2} \\ \midrule
+        \multicolumn{3}{l}{\textbf{Load Disk}} \\ \midrule
+        $m_d$ & Mass of disk load & \qty{0.053}{kg} \\
+        $r_d$ & Radius of disk load & \qty{0.0248}{m} \\
+        \bottomrule
+    \end{tabularx}
+\end{table}
+
+\textsc{Matlab} implementation for the White Box Method model is done by importing the system parameters from \texttt{"qube\textunderscore params.m"} and using \texttt{"tf()"} to create the transfer function shown in Equation \ref{eq:transfer}. The transfer function, which is a relationship between the output to the input, is then multiplied by a $2\text{V}$ step input to obtain the output rotor speed. Random measurement noise added to replicate sensor noise in a real system. Below is an excerpt of the code from "\texttt{ch01\textunderscore three\textunderscore models.m}":
+
+\smallskip
+
+\begin{lstlisting}[style=Matlab-editor]
+%  MODEL 1: White-Box (first principles)
+%  G_WB(s) = (1/km) / ( (Jeq*Rm)/(kt*km)*s + 1 )
+% --------------------------------------------------------
+K_wb   = 1/km;                      % DC gain  [rad/s per V]
+tau_wb = Jeq*Rm / (kt*km);          % time constant [s]
+G_wb   = tf(K_wb, [tau_wb, 1]);
+
+fprintf('--- White-Box Model ---\n');
+fprintf('  K_dc = %.4f rad/s/V\n', K_wb);
+fprintf('  tau  = %.4f s\n', tau_wb);
+
+%% --------------------------------------------------------
+%  Generate synthetic step-response data (2 V step)
+%  True system = white-box + white measurement noise
+% --------------------------------------------------------
+rng(42);                            % reproducible noise
+t_sim  = 0 : Ts : 2;                % 2 s at Ts = 2 ms
+u_step = 2 * ones(size(t_sim));     % 2 V step input
+y_true = lsim(G_wb, u_step, t_sim); % noise-free output
+y_meas = y_true + 0.5*randn(size(y_true));  % add noise
+\end{lstlisting}
+
+\section{The Grey-Box Model}
+
+Grey-box modeling blends the model derivation of the white-box model with black-box parameter estimation. In the case of the QUBE-Servo, Equation \ref{eq:transfer} still holds, but now parameters described in Table \ref{tab:motor_params} will be estimated. This will be done by manually injecting a 2 volt step signal into the plant (QUBE-Servo) and recording its output (\(y_m\)). 
+
+\smallskip
+
+\setlength{\parindent}{2em} Grey-box methods are dependent on individual or multiple parameter sweeps. To do a parameter sweep, a parameter (e.g. \(\theta = J_{eq}\)) within a model structure (e.g. Equation \ref{eq:transfer}) will iteratively change in a range of possible values. The model will be simulated for each parameter iteration for an output response (\(y_k\)). Using the measured response (\(y_m\)), the sum of squared errors (SSE) will be calculated and stored. SSE is done to ensure that every deviation between the model and the measured response, regardless of direction, is accounted for. SSE has units of the response unit squared (e.g. \(rad^2/s^2\)), which does not provide physical intuition to the error. In order to obtain a physical representation, the root mean squared error (RMSE) is often calculated. RMSE will also remain consistent regardless of measured samples (\(N\)), whereas SSE will change as a function of \(N\). Equation \ref{eq:SSE} denotes SSE, and Equation \ref{eq:RMSE} denotes RMSE. 
+
+\begin{equation}
+    \text{SSE} = \sum_{i=1}^{N} (y_m(t_i) - y_k(t_i, \theta))^2
+    \label{eq:SSE}   
+\end{equation}
+
+\smallskip
+
+\begin{equation}
+    \text{RMSE} = \sqrt{\frac{\sum_{i=1}^{N} (y_m(t_i) - y_k(t_i, \theta))^2}{N}}
+    \label{eq:RMSE}   
+\end{equation}
+
+\bigskip
+
+\setlength{\parindent}{0in}
+
+To find the "best fit" the minimum value of the stored errors must be found. Using the \textsc{Matlab} function "\texttt{min()}", the index of the smallest error can be found. Therefore, by inputting the index of the minimum error into the parameter sweep vectors, the parameters of best fit can be found. Below is an excerpt of the code from "\texttt{ch01\textunderscore three\textunderscore models.m}":  
+
+\bigskip
+
+\begin{lstlisting}[style=Matlab-editor]
+%  MODEL 2: Grey-Box
+%  Same structure as G_WB but estimate Jeq from data.
+%  We use a 1-D grid search here for transparency.
+% --------------------------------------------------------
+Jeq_grid  = linspace(0.5*Jeq, 2*Jeq, 500);
+sse_grid  = zeros(size(Jeq_grid));
+rmse_grid = zeros(size(Jeq_grid));
+
+for k = 1:length(Jeq_grid)
+    tau_k  = Jeq_grid(k)*Rm / (kt*km);
+    G_k    = tf(K_wb, [tau_k, 1]);
+    y_k    = lsim(G_k, u_step, t_sim);
+    sse_grid(k)  = sum((y_meas-y_k).^2);
+    rmse_grid(k) = sqrt((1/length(y_meas))*sum((y_meas-y_k).^2));
+end
+
+[~, idx_sse]    = min(sse_grid);
+[~, idx_rmse]   = min(rmse_grid);
+Jeq_grey    = Jeq_grid(idx_sse);
+tau_grey    = Jeq_grey*Rm / (kt*km);
+G_grey      = tf(K_wb, [tau_grey, 1]);
+\end{lstlisting}
+
+Note that both SSE and RMSE are calculated in the code; they result in the same index because the square root and division by $N$ are monotonic operations. While this 1-D grid search is efficient for a single parameter, multi-parameter sweeps can be implemented by utilizing estimation grids. However, such sweeps can become computationally expensive as the number of parameters increases.  
+
+\section{The Black-Box Model}
+Unlike the previous models covered, the black-box model does not make any assumptions about the models physical parameters (e.g. \(J_{eq}\), \(R_m\), \(k_m\), etc.), and relies solely on the data to characterize a model. Since data is inherently discrete, due to sampling, the resulting model will also be discrete. Further chapters will discuss other general linear model structures; but, for the model comparison only the Auto-Regressive with eXogenous Input (ARX) model will be used. In discrete time, continuous differential equations are approximated by difference equations. The difference equation for the ARX model is given by:
+
+\begin{equation}
+    y(t) + a_1y(t-1) + \dots + a_{n_a}y(t-n_a) = b_1u(t - n_k) + \dots + b_{n_b}u(t-n_k-n_b +1) + e(t)
+    \label{eq:arx_diff}
+\end{equation}
+
+\bigskip
+
+Where $y(t)$ is the system output, $u(t)$ is the control input, and $e(t)$ represents white noise. The parameters $n_a$, $n_b$, and $n_k$ represent the number of past outputs (poles), past inputs (zeros), and the input delay (dead time), respectively. Note, $n_a$ is synonymous with the order of a differential equation, and although the order is unknown in a black-box method, a second order approximation is generally suitable in capturing dynamics. Physical systems must also be causal (i.e. output at time $t$ depends on the input up to that time only), meaning $n_b \leq n_a$. Input delay, $n_k$, denotes the number of input samples that occur before the input affects the output, which is often completed within a single input cycle.
+
+\smallskip
+
+\setlength{\parindent}{2em} The ARX parameters are estimated using a Ordinary Least Squares (OLS) regression. The system output $y$ is modeled as the product of a regressor matrix $\Phi$, containing historical input-output data, and a parameter vector $\theta$, representing the model coefficients. Assuming ARX (2,2,1), the measured response \(Y\) can be  represented as: 
+
+\begin{equation}
+    Y = \Phi\theta
+    \label{eq:arx_simple}
+\end{equation}
+
+\bigskip 
+
+\setlength{\parindent}{0 in}
+
+The regressor matrix $\Phi$ is constructed by stacking the past outputs and inputs for each time step $\phi(t)$, starting from $n_{start}$:
+\smallskip
+
+\begin{equation}
+    \phi(t) = \begin{bmatrix}
+    -y(t-1) & -y(t-2) & u(t-1) & u(t-2) \newline
+    \end{bmatrix}
+    \label{eq:phi_t}
+\end{equation}
+
+\smallskip
+
+\begin{equation}
+    \Phi = \begin{bmatrix}
+    \phi(n_{start}) \\
+    \phi(n_{start} + 1) \\
+    \vdots \\
+    \phi(n_{end})
+    \end{bmatrix}
+    \label{eq:phi}
+\end{equation}
+
+\bigskip 
+
+The corresponding parameter vector $\theta$, which the OLS evaluates, is given by:
+
+\begin{equation}
+    \theta = \begin{bmatrix} a_1 \ a_2 \ b_1 \ b_2 \end{bmatrix}^T
+    \label{eq:theta_arx}
+\end{equation}
+
+\bigskip
+
+Note, $\Phi$ will be an singular asymmetric matrix. In order to solve for the parameter vector, the pseudoinverse must be applied. The parameter vector is then solved using the pseudoinverse as given by the Normal equation: 
+
+\begin{equation}
+    \hat{\theta} = (\Phi^T\Phi)^{-1}\Phi^TY
+    \label{eq:normaleq}
+\end{equation}
+
+\bigskip
+
+Once $\hat{\theta}$ is identified, the coefficients are mapped to a discrete-time transfer function $G(z)$ of ARX structure: 
+
+\begin{equation}
+    G(z) = \frac{b_1z^{-1} + b_2z^{-2}}{1 + a_1z^{-1} + a_2z^{-2}} = \frac{B(z^{-1})}{A(z^{-1})}
+    \label{eq:arx_tf}
+\end{equation}
+
+\bigskip
+
+Implementation in \textsc{Matlab} is shown below, as an excerpt of  "\texttt{ch01\textunderscore three\textunderscore models.m}":
+
+\begin{lstlisting}[style=Matlab-editor]
+%% --------------------------------------------------------
+%  MODEL 3: Black-Box (ARX)
+%  ARX(2,2,1) fitted with OLS from the same step data.
+%  (Full OLS derivation in ch07_ols_arx.m)
+% --------------------------------------------------------
+N  = length(y_meas);
+na = 2; nb = 2; nk = 1;
+n_start = max(na, nb+nk-1) + 1;     % first valid row index
+
+% Build regressor matrix Phi
+Phi = zeros(N - n_start + 1, na + nb);
+for t = n_start : N
+    row = t - n_start + 1;
+    Phi(row, 1:na) = -y_meas(t-1 : -1 : t-na);
+    Phi(row, na+1 : na+nb) = u_step(t-nk : -1 : t-nk-nb+1);
+end
+Y_vec = y_meas(n_start:end);
+
+theta_bb = pinv(Phi)*Y_vec;
+
+a_bb = [1, theta_bb(1)', theta_bb(2)'];
+b_bb = [0, theta_bb(3)', theta_bb(4)'];   % nk=1 zero delay pad
+G_bb = tf(b_bb, a_bb, Ts, 'Variable','z^-1');
+\end{lstlisting}
+
+\smallskip
+
+Although the parameter vector could be solved by various techniques, the "\texttt{pinv()}" function in \textsc{Matlab} is utilized to create the pseudoinverse. This approach is preferred compared to directly computing the normal equation, as it can handle ill-conditioned regressor matrices, ensuring a stable and non-singular solution. Similarly, "\texttt{lsqminnorm()}" could be used as a single-line solution to the normal equation.
+
+\section{Conclusions}
+
+Within system identification, the modeler has a wide spectrum of techniques available when creating a model. Such techniques can fall under one of three classifications: white-box, black-box, or grey-box. While each method yields a transfer function capable of characterizing the system dynamics, their performance and accuracy must be evaluated to ensure model fidelity. Figure \ref{fig:comparison} displays the comparison of the models created by each technique as compared to the measured response data. To ensure consistency, a $2\text{V}$ step command was utilized both for the data collection and as the simulation input for each model.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.6\linewidth]{comparisonnotitle.jpg}
+    \caption{Comparison of Each Model Fit to Measured Data}
+    \label{fig:comparison}
+\end{figure}
+
+\setlength{\parindent}{2em}
+
+In Figure \ref{fig:comparison}, the white-box and grey-box models are incredibly similar, caused by the matching model structures and similar \(J_{eq}\) values. Often times this result should differ due to system dynamics ignored in the white-box model (e.g. friction, heat, etc.). Nonetheless, the grey-box model still differs and provides the highest fidelity to the physical system.  
+
+The black-box ARX also effectively models the system, but converges to steady state faster consequentially due to the more abundant, higher magnitude points used in estimating the model (i.e. DC Gain Bias). Note, the other methods do not have this issue as they follow the dynamics of the system instead of being physically unconstrained. To combat such issues, the measured data range used in solving the normal equation could be trimmed in length to prioritize the desired correlation region. As a metric of correlation, the SSE or RMSE could be found for each data range until the error is minimized. Such changes lead to a better correlated black-box model shown in Figure \ref{fig:correlatedcomp}. 
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.6\linewidth]{correlatednotitle.jpg}
+    \caption{Correlated Black Box Model Comparison with Measured Data}
+    \label{fig:correlatedcomp}
+\end{figure}
+
+
+
+\newpage
+\begin{thebibliography}{1}
+
+\bibitem{quanser_workbook}
+Quanser. \emph{QUBE-Servo 2 Parameter Identification Workbook}. Student Manual, Quanser Inc., 2020.
+
+\end{thebibliography}
+
+\end{document}
