@@ -1,0 +1,263 @@
+\documentclass[12pt, reqno]{amsart}
+
+%This project was adapted from Adam Graham-Squire at High Point University
+
+\addtolength{\hoffset}{-2.25cm}
+\addtolength{\textwidth}{4.5cm}
+\addtolength{\voffset}{-2.5cm}
+\addtolength{\textheight}{4cm}
+\setlength{\parskip}{0pt}
+\setlength{\parindent}{0in}
+\usepackage{amsthm, amsmath, amssymb}
+\usepackage[colorlinks = true, linkcolor = black, citecolor = black, final]{hyperref}
+\usepackage{graphicx, multicol}
+\usepackage{marvosym, wasysym}
+\usepackage{float}
+\numberwithin{equation}{section}
+\numberwithin{table}{section}
+\numberwithin{figure}{section}
+
+\newcommand{\ds}{\displaystyle}
+\DeclareMathOperator{\sech}{sech}
+
+\usepackage{fancyhdr}
+\pagestyle{fancy}
+\fancyhf{} % Clear all header and footer fields
+\renewcommand{\headrulewidth}{0pt} % Remove the horizontal line at the top
+\fancyfoot[C]{\thepage} % Put the page number in the center of the footer
+\setlength{\footskip}{25pt}
+\fancypagestyle{plain}{\fancyhf{}\fancyfoot[C]{\thepage}}
+
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{siunitx}
+
+\usepackage[numbered,framed]{matlab-prettifier}
+
+\begin{document}
+
+{\scshape System ID} \hfill {\scshape \large Design of Experiment} \hfill {Chapter 3 Project\scshape }
+ 
+\smallskip
+
+\hrule
+
+\smallskip
+
+\section{Introduction}
+
+The design of experiment (DOE) is a crucial step in system identification. Developing a well-designed testing rig with sensor signals at specific points is paramount to drive model correlation. In addition to the physical hardware, signal generation must also be considered. In analytical models, step inputs are often utilized for their direct applicability in informing a transient response. However, a single step response does not incorporate possible oscillatory behavior characteristic of real-world environments. Real systems experience a wide range of excitations at varying driving frequencies. Therefore, moving from the time domain to the frequency domain provides a broader picture of the response characteristics of a system. 
+
+\setlength{\parindent}{2em}
+
+As noted, step inputs are not spectrally abundant. The lack of spectral bandwidth associated with step inputs can lead to non-robust models and inaccuracies in parameter estimation. Overall, input signal methods include: 
+
+\smallskip
+
+\begin{enumerate}
+    \item Impulse Response Analysis: 
+        \begin{enumerate}
+            \item The system output when the input is a unit impulse function (i.e. a Dirac delta).
+            \item Practically impossible to generate perfectly; it must be approximated by a short, high-amplitude pulse.
+    \end{enumerate}
+
+    \bigskip
+
+    \item Step Response Analysis: 
+        \begin{enumerate}
+            \item The system output when the input is a unit step function.
+            \item Primarily used for determining DC gain, settling time, and overshoot.
+    \end{enumerate}
+
+    \bigskip
+    
+    \item Sinusoidal Sweep/Logarithmic Sinusoidal Sweep: 
+        \begin{enumerate}
+            \item Sweeping sine waves across a defined frequency bandwidth.
+            \item Can be time-consuming, though logarithmic sweeps can optimize the process as higher frequencies require less time to reach steady-state.
+    \end{enumerate}
+
+    \bigskip
+
+    \item White Noise \& Psuedorandom Binary Sequence (PRBS): 
+        \begin{enumerate}
+            \item Zero-mean signals with uncorrelated terms that allow all frequencies across the spectrum to be represented equally.
+            \item True white noise is not practical for digital implementation; instead, it is approximated by the PRBS.
+    \end{enumerate}
+    
+\end{enumerate}
+
+\smallskip
+
+\setlength{\parindent}{2em}
+
+Utilizing the same QUBE-Servo 2 plant discussed in previous chapters, a well-posed experiment will be developed. A step input and a PRBS signal will be injected into the plant. The resulting input-output data will then be used to find a Empirical Transfer Function Estimate (ETFE) for both cases. Finally, these frequency response estimates will be compared to the analytical Bode plot of the white-box model to highlight the impact of the input signal in the design of experiment.
+
+\section{Signal Injection}
+
+\setlength{\parindent}{0 in}
+
+As specified prior, there are multiple signals that can be injected into a plant. The impulse response is a system response due to a unit impulse function. The unit impulse function is represented by the Dirac delta function at a specific instant. The unit impulse cannot be generated practically implying the need for an approximation method. A common approximation is using a short pulse width with a small width \(\Delta t_0\) and amplitude \(\frac{1}{\Delta t_0}\) shown in Equation \eqref{impulse}.  
+
+\begin{equation}
+    \delta(t) = 
+    \begin{cases}
+        \frac{1}{\Delta t_0} & \text{if } t = \Delta t_0 \\
+        0 & \text{if } t \neq \Delta t_0
+    \end{cases}
+    \label{impulse}
+\end{equation}
+
+\smallskip
+
+The step response is a system response due to a step input. Step inputs are characterized by being the same magnitude value for all of time after a specific time \(t_0\) shown in Equation \eqref{step}. Step responses are beneficial due to their simplicity but are also valuable in first or second order systems through system through parameter estimation techniques. Estimation techniques vary based upon system order.   
+
+\begin{equation}
+    u(t) = 
+    \begin{cases}
+        0 & \text{if } t < t_0 \\
+        1 & \text{if } t > t_0
+    \end{cases}
+    \label{step}
+\end{equation}
+
+\bigskip
+
+For first order systems of general structure shown in Equation \eqref{fos}, steady-state \(K\) (i.e. DC gain) is found by finding the steady-state value in the response plot shown in Equation \eqref{ssK}. The time constant \(\tau\) is the time elapsed to get to 63.2\% of the steady-state value shown in Equation \eqref{tauf}.  
+
+\begin{equation}
+   G(s) = \frac{K}{\tau s+ 1}
+    \label{fos}
+\end{equation}
+
+\begin{equation}
+   K = y_{ss}
+    \label{ssK}
+\end{equation}
+
+\begin{equation}
+   y(\tau) = 0.632\cdot y_{ss}
+    \label{tauf}
+\end{equation}
+
+\bigskip
+
+For second order systems of general structure shown in Equation \eqref{sof}, steady-state gain \(K\) is found the same way as Equation \eqref{ssK}, but frequency \(\omega_0\) and damping ratio \(\zeta\) are found using the overshoot. Note, \(M\) denotes the maximum or peak of the system response and using Equation \eqref{overshoot}, \(\zeta\) can be found. Once \(\zeta\) is determined, \(\omega_0\) can be evaluated by measuring the period between peaks and using Equation \eqref{omega0}. 
+
+\begin{equation}
+   \frac{K\omega_0^2}{s^2 + 2\zeta\omega_0 s + \omega_0^2 }
+    \label{sof}
+\end{equation}
+
+\begin{equation}
+    M = e^{\left( \frac{-\zeta\pi}{\sqrt{1 - \zeta^2}} \right)}
+    \label{overshoot}
+\end{equation}
+
+\begin{equation}
+    \omega_0 = \frac{2\pi}{T\sqrt{1 - \zeta^2}}
+    \label{omega0}
+\end{equation}
+
+\bigskip
+
+Although step responses can be a suitable first signal, they do not demonstrate the systems reaction to oscillatory responses. Developing such oscillatory responses for an entire frequency range provides significant insight to the system behavior. Analytically, bode plots are used to represent transfer functions, where the magnitude or phase is the y axis and a sweep of frequency is shown across the x. Bode plots are closely related to frequency response functions (FRF), which are the magnitude of the system at a given excitation frequency. To determine a FRF experimentally, a sinusoidal sweep of frequencies is input into the system. Manually sweeping sine waves is practically time intensive. Additionally, as the frequency increases the number of samples should decrease to match the quicker settling time. To combat the duration of testing and excess data, the logarithmic sine sweep (i.e. chirp) was developed. The log-sine sweep will sweep frequency logarithmically through time, allowing for the magnitude to just be the envelope of the response. The logarithmic sine sweep is shown in Figure \ref{fig:lss}.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=1\linewidth]{logsinesweep.png}
+    \caption{Log Sine Sweep}
+    \label{fig:lss}
+\end{figure}
+
+The equation for the log-sine sweep varies for either a sine or cosine. Therefore, the only difference between the sweep is the angle. Equation \eqref{lss} displays the angle over time, where a user can deliberately choose a sine or a cosine wave for the sweep, even though both will work. Note, Figure \ref{fig:simlss} displays a Simulink implementation different than the DSP "Chirp" Block. 
+
+\begin{equation}
+    \Psi(t) = 2\pi f_0T \left(\frac{\left(\frac{f_1}{f_0}\right)^{\frac{t}{T}} -1}{ln\left(\frac{f_1}{f_0} \right)} \right)
+    \label{lss}
+\end{equation}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=1\linewidth]{simlss.png}
+    \caption{Simulink Representation of a Log Sine Sweep}
+    \label{fig:simlss}
+\end{figure}
+
+Lastly, white noise is a ideal standard metric for an input signal. White noise has zero mean, finite variance, and serially uncorrelated terms. Additionally, white noise produces a flat power spectrum density for all frequencies. Due to the flat spectrum, the input is not biased towards a frequency and is modally rich enough to be representative of frequency bands. Although white noise is ideal, it is not practically implementable, therefore approximations are used for input signals. Psuedorandom Binary Sequences (PRBS) is an algorithm often used in digital implementation. PRBS signals are periodic, deterministic signals that cycle through a fixed sequence of states with match the statistical properties of white noise. A PRBS of order $n$ is generated using a linear feedback shift register, resulting in a sequence length of $M = 2^n - 1$. An example of a  \textsc{Matlab} implementation of a PRBS signal is shown below as an example. Note, increasing PRBS order will allot for a better representation of the entire frequency bandwidth and adjusting the clock period will allow for more samples allotting for combat against the Nyquist frequency. Implementation in Simulink can been seen in Figure \ref{fig:prbssim}.  
+
+\begin{lstlisting}[style=Matlab-editor]
+%% --------------------------------------------------------
+%  EXPERIMENT 2: PRBS  (order n=8, Tclk=0.05 s, amp=2 V)
+% --------------------------------------------------------
+n_prbs  = 8;                            % PRBS Order 
+Tclk    = .05;                          % clock period [s]
+period  = 2^n_prbs - 1;                 % 255 samples at clock rate
+n_reps  = 3;                            % 3 full periods
+N_prbs  = n_reps * period * round(Tclk/Ts);
+
+% Generate PRBS at clock rate then upsample to Ts
+reg = ones(1, n_prbs);                  % shift register (all ones)
+prbs_clk = zeros(1, period);
+for k = 1:period
+    fb = xor(reg(end), reg(end-1));     % feedback taps for n=8
+    prbs_clk(k) = reg(end);
+    reg = [fb, reg(1:end-1)];
+end
+prbs_clk = 2*(prbs_clk - 0.5) * 2;     % map {0,1} -> {-2,+2} V
+
+% Repeat and upsample
+samps_per_clk = round(Tclk / Ts);
+u_prbs = repmat(repelem(prbs_clk, samps_per_clk), 1, n_reps)';
+N_prbs = length(u_prbs);
+t_prbs = (0:N_prbs-1)' * Ts;
+\end{lstlisting}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.45\linewidth]{PRBS_sim.png}
+    \caption{PRBS Generator in Simulink}
+    \label{fig:prbssim}
+\end{figure}
+
+\section{Empirical Transfer Function Estimate}
+
+The Empirical Transfer Function Estimate (ETFE) is a non-parametric method used to estimate the frequency response of a system directly from input-output data. The ETFE, $\hat{G}(e^{j\omega})$, is defined as the ratio of the Discrete Fourier Transform (DFT) of the output to the DFT of the input, hence why it is a "transfer function". 
+
+\begin{equation}
+    \hat{G}(e^{j\omega}) = \frac{Y(e^{j\omega})}{U(e^{j\omega})}
+    \label{ETFE}
+\end{equation}
+
+\smallskip
+
+ETFE can be generated for all methods listed prior. Note, DFT's assume periodic signals leaving ETFE's subject to spectral leakage. Additionally, high frequency components can alias as low frequency components if there are frequencies above the Nyquist frequency, forcing the need for low pass filters to cut-off higher frequency ranges. The reliability of the ETFE is proportional to the power spectral density (PSD) of the input signal, which represents the distribution of signal power over frequency.   
+
+\section{Conclusions}
+
+To demonstrate the topics covered, a comparison between a step input signal and a PRBS will be used to generate a respective ETFE. In \textsc{Matlab}, the script "\texttt{ch03\textunderscore doe\textunderscore step\textunderscore vs\textunderscore prbs.m}" was used to compare the PSD of each input signal and develop the ETFE for both input signal methods. The result is shown in Figure \ref{fig:Comparison}.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=.95\linewidth]{ETFEcomp.png}
+    \caption{PSD of Input Signals and Fit of Signal ETFE}
+    \label{fig:Comparison}
+\end{figure}
+
+As predicted, the PSD for the PRBS signal is nearly constant across the entire frequency range where the step signal drops off immediately and slopes downwards afterwards. The constant PSD implies the energy for all frequencies is the same being characteristic to white noise. Such benefits are made visible through the ETFE comparison, where in larger frequencies the ETFE based on PRBS tracks the first principle model in comparison to the step input which does not visually correlate.   
+
+\setlength{\parindent}{2em}
+
+Additionally, the persistency of excitation (PE) describes the input signals ability to be modally rich enough to excite all modes within the system. Using PE, a baseline order was found and confirmed in the signal generation where the PRBS was in a correct form to excite all system modes.      
+
+\newpage
+\begin{thebibliography}{1}
+
+\bibitem{quanser_workbook}
+Quanser. \emph{QUBE-Servo 2 Parameter Identification Workbook}. Student Manual, Quanser Inc., 2020.
+
+
+
+\end{thebibliography}
+
+\end{document}
